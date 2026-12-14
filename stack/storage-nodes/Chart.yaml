@@ -1,0 +1,11 @@
+apiVersion: v2
+name: storage-nodes
+description: "Dedicated storage nodes for OpenShift Data Foundation"
+version: 0.1.0
+annotations:
+  policystk.io/stability: preview
+dependencies:
+  - name: policy-library
+    alias: stack
+    version: "^4.0.0"
+    repository: "file://../../lib/policy-library"

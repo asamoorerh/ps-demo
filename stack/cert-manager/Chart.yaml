@@ -1,0 +1,11 @@
+apiVersion: v2
+name: cert-manager
+description: cert-manager Operator (Red Hat build) for X.509 certificate lifecycle management
+version: 0.1.0
+annotations:
+  policystk.io/stability: preview
+dependencies:
+  - name: policy-library
+    alias: stack
+    version: "^4.0.0"
+    repository: "file://../../lib/policy-library"

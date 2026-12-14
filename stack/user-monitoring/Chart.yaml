@@ -1,0 +1,12 @@
+apiVersion: v2
+name: user-monitoring
+description: "User Workload Monitoring: Prometheus, Thanos Ruler and Alertmanager for application\
+  \ metrics"
+version: 0.1.0
+annotations:
+  policystk.io/stability: preview
+dependencies:
+  - name: policy-library
+    alias: stack
+    version: "^4.0.0"
+    repository: "file://../../lib/policy-library"

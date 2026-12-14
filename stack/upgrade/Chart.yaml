@@ -1,0 +1,12 @@
+apiVersion: v2
+name: upgrade
+description: "Drive and observe OpenShift cluster version upgrades"
+home: https://policystk.io/guides/upgrades/
+version: 0.1.0
+annotations:
+  policystk.io/stability: stable
+dependencies:
+  - name: policy-library
+    alias: stack
+    version: "^4.0.0"
+    repository: "file://../../lib/policy-library"

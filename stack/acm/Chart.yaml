@@ -1,0 +1,11 @@
+apiVersion: v2
+name: acm
+description: "Advanced Cluster Management hub: MultiClusterHub, observability and search"
+version: 0.1.0
+annotations:
+  policystk.io/stability: stable
+dependencies:
+  - name: policy-library
+    alias: stack
+    version: "^4.0.0"
+    repository: "file://../../lib/policy-library"

@@ -1,0 +1,41 @@
+stack:
+  myElement:
+    enabled: false
+
+    default:
+      remediationAction: inform
+      severity: medium
+
+    # Settings the converters read as `.Config`.
+    config:
+      # Log level the operator reads from its ConfigMap
+      logLevel: info
+
+    policies:
+      install:
+        description: "Install the example operator"
+
+      # Configuration that needs the operator. Kept out of install so install means "operator
+      # installed", which other elements can wait on, and a layer can turn config off without
+      # unmanaging the operator.
+      config:
+        description: "Configure the example operator"
+        dependencies:
+          - name: install
+        templates:
+          my-element-instance:
+            description: "Operator configuration"
+            waitForOperator: my-element
+          my-element-netpol:
+            enabled: false
+            description: "Allow ingress from the same namespace only"
+
+    operatorPolicies:
+      my-element:
+        displayName: "Example Operator"
+        namespace: my-element
+        subscription:
+          name: my-element-operator
+          channel: stable
+        # Allowed CSV names, pinned per layer; empty follows the channel
+        versions: []

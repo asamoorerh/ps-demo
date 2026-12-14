@@ -1,0 +1,66 @@
+{{- /*
+PCI devices are labelled by vendor (pci-10de.present), which the NVIDIA GPU Operator selects on.
+No operand image: the operator uses the digest in its CSV, which disconnected mirrors redirect.
+The rest of workerConfig is Red Hat's documented example, kept as shipped.
+*/ -}}
+{{- include "nfd.validate" .Config }}
+apiVersion: nfd.openshift.io/v1
+kind: NodeFeatureDiscovery
+metadata:
+  name: nfd-instance
+  namespace: openshift-nfd
+spec:
+  enableTaints: {{ .Config.enableTaints }}
+  instance: ''
+  operand:
+    imagePullPolicy: Always
+    servicePort: 0
+  prunerOnDelete: false
+  topologyUpdater: false
+  workerConfig:
+    configData: |
+      core:
+        sleepInterval: 60s
+      sources:
+        cpu:
+          cpuid:
+            attributeBlacklist:
+              - "BMI1"
+              - "BMI2"
+              - "CLMUL"
+              - "CMOV"
+              - "CX16"
+              - "ERMS"
+              - "F16C"
+              - "HTT"
+              - "LZCNT"
+              - "MMX"
+              - "MMXEXT"
+              - "NX"
+              - "POPCNT"
+              - "RDRAND"
+              - "RDSEED"
+              - "RDTSCP"
+              - "SGX"
+              - "SSE"
+              - "SSE2"
+              - "SSE3"
+              - "SSE4.1"
+              - "SSE4.2"
+              - "SSSE3"
+            attributeWhitelist:
+        kernel:
+          kconfigFile: "/path/to/kconfig"
+          configOpts:
+            - "NO_HZ"
+            - "X86"
+            - "DMI"
+        pci:
+          deviceClassWhitelist:
+            {{- range .Config.pciDeviceClasses }}
+            - {{ . | quote }}
+            {{- end }}
+          deviceLabelFields:
+            {{- range .Config.pciLabelFields }}
+            - {{ . | quote }}
+            {{- end }}

@@ -1,0 +1,41 @@
+{{- /*
+Tunes the policy addons ACM pushes to every managed cluster. Each cluster's ManagedClusterAddOn on
+the hub, picked by the template's namespaceSelector, gets the evaluation concurrency and API client
+rate annotations and a reference to the AddOnDeploymentConfig holding resource requests and limits
+(Red Hat: Governance > Policy controller advanced configuration; Add-ons > Configuring klusterlet
+add-ons for a single managed cluster).
+
+skipObject leaves a namespace alone when its ManagedClusterAddOn is missing, so the policy never
+installs an addon ACM did not, and never recreates one ACM deletes while detaching a cluster.
+
+At fleet scale the stock defaults are the usual cause of slow policy evaluation.
+*/ -}}
+{{- range $addon, $spec := .Config.addons }}
+---
+apiVersion: addon.open-cluster-management.io/v1alpha1
+kind: ManagedClusterAddOn
+metadata:
+  name: {{ $addon }}
+  annotations:
+    policy-evaluation-concurrency: '{{ "{{" }} skipObject (not (lookup "addon.open-cluster-management.io/v1alpha1" "ManagedClusterAddOn" .ObjectNamespace "{{ $addon }}")) {{ "}}" }}{{ $spec.evaluationConcurrency }}'
+    client-qps: {{ $spec.clientQPS | quote }}
+    client-burst: {{ $spec.clientBurst | quote }}
+spec:
+  configs:
+    - group: addon.open-cluster-management.io
+      resource: addondeploymentconfigs
+      name: {{ $addon }}
+      namespace: open-cluster-management
+---
+apiVersion: addon.open-cluster-management.io/v1alpha1
+kind: AddOnDeploymentConfig
+metadata:
+  name: {{ $addon }}
+  namespace: open-cluster-management
+spec:
+  resourceRequirements:
+    - containerID: "deployments:*:*"
+      resources:
+        requests: {{- toYaml $spec.requests | nindent 10 }}
+        limits: {{- toYaml $spec.limits | nindent 10 }}
+{{- end }}

@@ -1,0 +1,42 @@
+# Run by prek: in CI (ci.yml lint) and `mise run lint` as `prek run --all-files`, locally after
+# `prek install`. Tools come from mise.toml (language: system). Linters for the framework's own
+# workflows, scripts and Python, which adopters must not edit, run upstream only
+# (.pre-commit-config.upstream.yaml). The README generator gets PyYAML from its own script header,
+# through uv.
+# tools/validator/crds holds upstream's files verbatim. The validator's lint runs in upstream.yml.
+exclude: ^(site|tools/validator/crds)/
+
+repos:
+  - repo: builtin
+    hooks:
+      # Helm templates and converters are not YAML until rendered; snapshots are generated.
+      - id: check-yaml
+        exclude: &unrendered (^|/)(templates|converters|__snapshot__)/
+      - id: trailing-whitespace
+        exclude: *unrendered
+      - id: end-of-file-fixer
+        exclude: *unrendered
+      # Every file, templates and converters included. Also outside a git merge: copier update
+      # leaves conflict markers in the files it commits.
+      - id: check-merge-conflict
+        args: [--assume-in-merge]
+      - id: check-added-large-files
+        exclude: *unrendered
+
+  - repo: local
+    hooks:
+      # Staged changes only, even under --all-files: in ci.yml lint nothing is staged, and a later step
+      # scans the PR's commits. Rules in .gitleaks.toml.
+      - id: gitleaks
+        name: gitleaks
+        entry: gitleaks git --pre-commit --staged --redact --no-banner --verbose
+        language: system
+        pass_filenames: false
+
+      # Rewrites stale element READMEs; a rewrite fails the hook. Commit the result.
+      - id: element-readmes
+        name: element READMEs
+        entry: uv run tools/doc-generator.py
+        language: system
+        files: ^(stack/[^/]+/(Chart\.yaml|values\.yaml|README\.md|converters/.*)|tools/doc-generator\.py)$
+        pass_filenames: false

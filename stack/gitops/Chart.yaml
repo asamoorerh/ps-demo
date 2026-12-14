@@ -1,0 +1,11 @@
+apiVersion: v2
+name: gitops
+description: "OpenShift GitOps operator and the platform ArgoCD instance"
+version: 0.1.0
+annotations:
+  policystk.io/stability: stable
+dependencies:
+  - name: policy-library
+    alias: stack
+    version: "^4.0.0"
+    repository: "file://../../lib/policy-library"

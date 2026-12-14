@@ -1,0 +1,183 @@
+stack:
+  acm:
+    enabled: false
+
+    config:
+      # High (default) runs two replicas of most hub components, Basic one. Red Hat requires Basic
+      # on a single-node hub.
+      availabilityConfig: High
+      # Whether the hub also manages itself as `local-cluster`
+      selfManaged: true
+      # ACM Search database storage
+      search:
+        size: 100Gi
+        # Empty uses the cluster default. The field is then omitted, since an empty string
+        # disables provisioning.
+        storageClass: ""
+      # Observability sizing
+      observability:
+        # Namespace for MultiClusterObservability and its bucket
+        namespace: open-cluster-management-observability
+        # ObjectBucketClaim name. Its ConfigMap and Secret carry the Thanos bucket credentials.
+        bucket: acm-observability
+        enableMetrics: true
+        interval: 300
+        storageClass: gp3-csi
+        bucketStorageClass: openshift-storage.noobaa.io
+        alertmanagerStorageSize: 1Gi
+        compactStorageSize: 100Gi
+        receiveStorageSize: 100Gi
+        ruleStorageSize: 1Gi
+        storeStorageSize: 10Gi
+        # External S3-compatible storage (AWS S3, MinIO, Ceph RGW) in place of the NooBaa bucket.
+        # Setting bucket turns it on and drops the ObjectBucketClaim. To stop waiting for ODF, also
+        # set policies.observability.dependencies to [{name: hub}] in the same layer. Switching a hub
+        # from NooBaa leaves the ObjectBucketClaim and the metrics in it: delete it by hand.
+        s3:
+          # Bucket name, 3-63 characters. Empty uses the NooBaa bucket.
+          bucket: ""
+          # host[:port], no scheme or path, for example s3.us-east-1.amazonaws.com or minio.example.com:9000
+          endpoint: ""
+          # Empty lets the client ask the bucket. Set it for AWS when the IAM policy denies s3:GetBucketLocation.
+          region: ""
+          # Plain HTTP instead of HTTPS. This does not skip certificate checks: use caSecret for a private CA.
+          insecure: false
+          # Secret in the observability namespace holding AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
+          # Required with bucket.
+          credentialsSecret: ""
+          # Secret in the observability namespace whose ca.crt verifies the endpoint. It replaces the
+          # system roots, so it must hold the whole chain. Empty trusts the public CAs. Clearing it
+          # or bucket later leaves tlsSecretName on the MultiClusterObservability: remove that by hand.
+          caSecret: ""
+        # Metrics collected on top of the default allowlist, written by template metrics.
+        customMetrics:
+          # Metric names
+          names: []
+          # Entries {record, expr}: expr is a PromQL query run on each managed cluster at every
+          # collection interval, and its result is sent to the hub as the metric named by record.
+          recordingRules: []
+      # Policy addon tuning, keyed by addon name. The shipped defaults raise the
+      # stock concurrency and rate limits, which are the usual bottleneck at scale.
+      # The addons policy writes them to each managed cluster's ManagedClusterAddOn on the hub:
+      # evaluationConcurrency, clientQPS and clientBurst as its policy-evaluation-concurrency,
+      # client-qps and client-burst annotations, requests and limits through a spec.configs
+      # reference to the AddOnDeploymentConfig of the same name. Each of the three numbers is
+      # 1-255: ACM ignores a larger one and keeps its own default (concurrency 2, QPS 30, burst 45).
+      # The policy only changes a ManagedClusterAddOn that already exists, so it never installs an
+      # addon. The reference overrides any default config set on the ClusterManagementAddOn for
+      # these addons. A spec.configs entry with another name already on a ManagedClusterAddOn is
+      # kept, and this reference is added next to it. Turning the policy on restarts both addons on
+      # every managed cluster.
+      addons:
+        config-policy-controller:
+          evaluationConcurrency: 5
+          clientQPS: 75
+          clientBurst: 100
+          requests: {cpu: 150m, memory: 256Mi}
+          limits: {memory: 1Gi}
+        governance-policy-framework:
+          evaluationConcurrency: 5
+          clientQPS: 75
+          clientBurst: 100
+          requests: {cpu: 100m, memory: 128Mi}
+          limits: {memory: 512Mi}
+
+    default:
+      remediationAction: enforce
+      severity: medium
+      categories:
+        - CM Configuration Management
+      controls:
+        - CM-2 Baseline Configuration
+      standards:
+        - NIST SP 800-53
+
+    # The element is hub-only: enable it and its optional policies in
+    # values/clusters/<hubName>.yaml.
+    policies:
+      install:
+        description: "Install and manage the ACM operator"
+
+      hub:
+        description: "Deploy the MultiClusterHub"
+        severity: high
+        dependencies:
+          - name: install
+        templates:
+          mch:
+            description: "MultiClusterHub"
+            waitForOperator: acm
+
+      # Long-term metric storage via Thanos in a NooBaa bucket. Requires ODF on the
+      # same cluster, so this waits for it. With config.observability.s3 set, override
+      # dependencies to [{name: hub}] so it doesn't.
+      observability:
+        enabled: false
+        description: "Long-term metric storage"
+        dependencies:
+          - name: hub
+          - name: ready
+            element: odf
+        templates:
+          bucket:
+            description: "Observability namespace and Thanos bucket"
+
+          mco:
+            description: "MultiClusterObservability and its object storage config"
+            # The bucket credentials only exist once the bucket is provisioned
+            extraDependencies:
+              - name: bucket
+            ignorePending: true
+
+          # Owns the custom allowlist whole, so a name or rule removed from customMetrics stops being
+          # collected. Turning the template off leaves the ConfigMap: delete it by hand.
+          metrics:
+            enabled: false
+            description: "Custom metrics allowlist"
+            complianceType: mustonlyhave
+            # MCO adds a backup label to the ConfigMap
+            metadataComplianceType: musthave
+            # Recording rules are PromQL, not ACM templates
+            disableTemplating: true
+            extraDependencies:
+              - name: bucket
+
+      # Persistent storage for ACM Search
+      search:
+        enabled: false
+        description: "ACM Search persistent storage"
+        dependencies:
+          - name: hub
+        templates:
+          search-storage:
+            description: "Search database storage"
+
+      # Tune the policy addons pushed to managed clusters
+      addons:
+        enabled: false
+        description: "Policy addon tuning"
+        dependencies:
+          - name: hub
+        templates:
+          addon-tuning:
+            description: "Policy addon concurrency and resources"
+            # Every managed cluster's namespace on the hub
+            namespaceSelector:
+              matchExpressions:
+                - key: open-cluster-management.io/cluster-name
+                  operator: Exists
+              terminatingInclusion: Never
+
+    operatorPolicies:
+      acm:
+        description: "Advanced Cluster Management operator"
+        displayName: "Advanced Cluster Management for Kubernetes"
+        namespace: open-cluster-management
+        operatorGroup:
+          name: open-cluster-management
+          targetNamespaces:
+            - open-cluster-management
+        subscription:
+          channel: release-2.17
+          name: advanced-cluster-management
+        versions: []
