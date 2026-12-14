@@ -1,0 +1,2 @@
+# Shared by every demo cluster: the hub and the clusters it builds.
+stack: {}

@@ -1,0 +1,12 @@
+# Listed by a hosted cluster the hub builds on its OpenShift Virtualization. Only lifecycle/ reads install.
+install:
+  platform: KubeVirt
+  credential:
+    namespace: open-cluster-management
+    name: kubevirt-secret
+  hostedCluster:
+    spec:
+      controllerAvailabilityPolicy: SingleReplica  # one copy of each control-plane pod: a demo hub
+  nodePools:
+    workers:
+      replicas: 2
