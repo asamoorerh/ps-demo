@@ -3,7 +3,7 @@
 # https://policystk.io/2.1/guides/operators/#hand-the-operators-to-policystack
 stack:
   apiHardening:
-    enabled: true
+    enabled: false
     config:
       consoleBanners:
         demo:
