@@ -2,6 +2,7 @@ revision: main
 hub: demo-hub
 version: "4.20.8"
 channel: stable-4.20
+state: absent
 valueFiles:
   - environments/demo.yaml
   - platforms/kubevirt.yaml
